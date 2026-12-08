@@ -1,0 +1,4 @@
+* text=auto
+*.php text eol=lf
+*.sh text eol=lf
+bin/console text eol=lf # Force LF for console script

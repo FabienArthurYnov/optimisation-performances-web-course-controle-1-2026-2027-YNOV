@@ -1,6 +1,13 @@
 services:
      optimization-php:
           container_name: optimization-php
+          environment:
+               APP_ENV: prod
+               APP_DEBUG: 0
+               DATABASE_URL: postgresql://postgres:password@postgres:5432/guitareboissieres?serverVersion=16&charset=utf8
+          depends_on:
+               postgres:
+                    condition: service_started
           build:
                context: .
                dockerfile: Dockerfile
@@ -8,7 +15,7 @@ services:
                - ./app:/var/www/html
                - ./logs:/var/log/apache2/
           ports:
-               - 8888:8000
+               - 8888:80
      postgres:
           container_name: postgres
           image: postgres
@@ -19,4 +26,4 @@ services:
           environment:
                POSTGRES_PASSWORD: password
                POSTGRES_USER: postgres
-               POSTGRES_DB: db
+               POSTGRES_DB: guitareboissieres

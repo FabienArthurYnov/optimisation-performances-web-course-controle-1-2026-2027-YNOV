@@ -19,6 +19,14 @@ SET xmloption = content;
 SET client_min_messages = warning;
 SET row_security = off;
 
+DO $$
+BEGIN
+    IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'user') THEN
+        CREATE ROLE "user" LOGIN;
+    END IF;
+END
+$$;
+
 DROP DATABASE IF EXISTS guitareboissieres;
 --
 -- TOC entry 3414 (class 1262 OID 18136)

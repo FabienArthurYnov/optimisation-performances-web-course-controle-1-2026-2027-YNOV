@@ -2,44 +2,71 @@
 
 namespace App\Controller;
 
-use App\Repository\DirectusFilesRepository;
 use App\Repository\GalaxyRepository;
-use App\Repository\ModelesFilesRepository;
-use App\Repository\ModelesRepository;
+use Symfony\Contracts\Cache\CacheInterface;
+use Symfony\Contracts\Cache\ItemInterface;
 use Symfony\Bundle\FrameworkBundle\Controller\AbstractController;
 use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\Routing\Attribute\Route;
+use Symfony\Component\HttpFoundation\Request;
 
 final class CarouselController extends AbstractController
 {
     #[Route('/carousel', name: 'app_carousel')]
-    public function index(GalaxyRepository $galaxyRepository, ModelesRepository $modelesRepository, ModelesFilesRepository $modelesFilesRepository, DirectusFilesRepository $directusFilesRepository): Response
+    public function index(Request $request, GalaxyRepository $galaxyRepository, CacheInterface $cache): Response
     {
-        $galaxies = $galaxyRepository->findAll();
-        $carousel = [];
+        $page = max(1, $request->query->getInt('page', 1));
+        $perPage = 6;
+        $offset = ($page - 1) * $perPage;
 
-        foreach($galaxies as $galaxy) {
-            $carouselItem = [
-                'title' => $galaxy->getTitle(),
-                'description' => $galaxy->getDescription(),
-            ];
-            
-            $modele = $modelesRepository->find($galaxy->getModele());
-            $modelesFiles = $modelesFilesRepository->findBy([
-                'modeles_id' => $modele->getId()
-            ]);
-            $files = [];
+        $carousel = $cache->get('carousel.data.v1', function (ItemInterface $item) use ($galaxyRepository): array {
+            $item->expiresAfter(3600);
 
-            foreach($modelesFiles as $modelesFile) {
-                $file = $directusFilesRepository->find($modelesFile->getDirectusFilesId());
-                $files[] = $file;
+            $rows = $galaxyRepository->findCarouselData();
+            $carousel = [];
+
+            foreach ($rows as $row) {
+                $id = $row['id'];
+
+                if (!isset($carousel[$id])) {
+                    $carousel[$id] = [
+                        'title' => $row['title'],
+                        'description' => $row['description'],
+                        'files' => [],
+                    ];
+                }
+
+                if ($row['file_id'] !== null) {
+                    $carousel[$id]['files'][] = [
+                        'filename_disk' => $row['filename_disk'],
+                        'filename_stem' => $row['filename_stem'],
+                        'width' => (int) ($row['width'] ?? 1200),
+                        'height' => (int) ($row['height'] ?? 800),
+                    ];
+                }
             }
-            $carouselItem['files'] = $files;
-            $carousel[] = $carouselItem;
-        }
-        
-        return $this->render('carousel/index.html.twig', [
-            'carousel' => $carousel
-        ]);
+
+            return array_values($carousel);
+        });
+        $carousel = array_slice($carousel, $offset, $perPage);
+
+        $html = $cache->get(sprintf('carousel.page.%d.v1', $page), function (ItemInterface $item) use ($carousel, $perPage, $page): string {
+            $item->expiresAfter(3600);
+
+            $response = $this->render('carousel/index.html.twig', [
+                'carousel' => $carousel,
+                'nextPage' => count($carousel) === $perPage ? $page + 1 : null,
+            ]);
+
+            return $response->getContent();
+        });
+
+        $response = new Response($html);
+        $response->setPublic();
+        $response->setMaxAge(300);
+        $response->setSharedMaxAge(3600);
+        $response->setEtag(hash('xxh128', $response->getContent()));
+
+        return $response;
     }
 }

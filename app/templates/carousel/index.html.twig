@@ -16,19 +16,47 @@
 			{{item.description | raw}}
 		</div>
 		<div class="flex flex-col items-center justify-center w-5/12 space-y-6">
-			
-			<img src="{{asset('img/' ~ item.files[0].filename_disk)}}" class="w-full h-[640px] object-cover">
+			{% set mainFile = item.files[0] ?? null %}
+			{% if mainFile %}
+				<picture>
+					<source type="image/webp"
+						srcset="{{asset('img/optimized/' ~ mainFile.filename_stem ~ '-640.webp')}} 640w, {{asset('img/optimized/' ~ mainFile.filename_stem ~ '-1200.webp')}} 1200w"
+						sizes="(max-width: 768px) 92vw, 42vw">
+					<img src="{{asset('img/optimized/' ~ mainFile.filename_stem ~ '-1200.webp')}}"
+						alt="{{item.title | striptags}}"
+						width="{{mainFile.width}}"
+						height="{{mainFile.height}}"
+						fetchpriority="high"
+						decoding="async"
+						class="w-full h-[640px] object-cover">
+				</picture>
+			{% endif %}
 
 			<div class="flex flex-row items-center justify-center space-x-6">
 				{% for file in item.files %}
 					{% if loop.index0 != 0 %}
-						<img src="{{asset('img/' ~ file.filename_disk)}}" class="w-full max-h-14 object-cover">
+						<picture>
+							<source type="image/webp"
+								srcset="{{asset('img/optimized/' ~ file.filename_stem ~ '-640.webp')}} 640w">
+							<img src="{{asset('img/optimized/' ~ file.filename_stem ~ '-640.webp')}}"
+								alt="{{item.title | striptags}}"
+								width="{{file.width}}"
+								height="{{file.height}}"
+								loading="lazy"
+								decoding="async"
+								class="w-full max-h-14 object-cover">
+						</picture>
 					{% endif%}
 				{% endfor%}
 			</div>
 		</div>
 	</section>
 	{% endfor %}
+	{% if nextPage %}
+		<a href="{{ path('app_carousel', {page: nextPage}) }}" class="rounded bg-black px-6 py-3 text-white">
+			Afficher plus
+		</a>
+	{% endif %}
 </div>
 
 {% endblock %}
